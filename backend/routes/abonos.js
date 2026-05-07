@@ -57,6 +57,28 @@ router.post('/', async (req, res) => {
   }
 });
 
+// PUT actualizar abono
+router.put('/:id', async (req, res) => {
+  const { monto, fecha_registro } = req.body;
+  if (!monto || isNaN(monto) || Number(monto) <= 0)
+    return res.status(400).json({ ok: false, error: 'El monto debe ser mayor a 0' });
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE abonos SET monto = ?, fecha_registro = ? WHERE id = ?',
+      [Number(monto), fecha_registro, req.params.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ ok: false, error: 'Abono no encontrado' });
+    const [rows] = await pool.query(
+      `SELECT a.*, c.nombre AS cliente_nombre FROM abonos a JOIN clientes c ON c.id = a.cliente_id WHERE a.id = ?`,
+      [req.params.id]
+    );
+    res.json({ ok: true, data: rows[0] });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // DELETE eliminar abono
 router.delete('/:id', async (req, res) => {
   try {

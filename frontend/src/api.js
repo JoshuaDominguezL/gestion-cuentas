@@ -39,5 +39,6 @@ export const abonosAPI = {
   getAll: () => api.get('/abonos'),
   getByCliente: (clienteId) => api.get(`/abonos/cliente/${clienteId}`),
   create: (data) => api.post('/abonos', data),
+  update: (id, data) => api.put(`/abonos/${id}`, data),
   delete: (id) => api.delete(`/abonos/${id}`),
 };

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, Btn, Input, Textarea, Alert, todayISO } from './UI.jsx';
 import { abonosAPI } from '../api.js';
 
-export default function AbonoForm({ open, onClose, clienteId, clienteNombre, onSaved }) {
+export default function AbonoForm({ open, onClose, clienteId, clienteNombre, abono, onSaved }) {
   const [form, setForm] = useState({ monto: '', fecha_registro: todayISO() });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -10,11 +10,18 @@ export default function AbonoForm({ open, onClose, clienteId, clienteNombre, onS
 
   useEffect(() => {
     if (open) {
-      setForm({ monto: '', fecha_registro: todayISO() });
+      if (abono) {
+        setForm({
+          monto: abono.monto,
+          fecha_registro: abono.fecha_registro?.slice(0, 10) || todayISO()
+        });
+      } else {
+        setForm({ monto: '', fecha_registro: todayISO() });
+      }
       setErrors({});
       setApiError('');
     }
-  }, [open]);
+  }, [open, abono]);
 
   function validate() {
     const e = {};
@@ -29,7 +36,12 @@ export default function AbonoForm({ open, onClose, clienteId, clienteNombre, onS
     setLoading(true);
     setApiError('');
     try {
-      const data = await abonosAPI.create({ ...form, cliente_id: clienteId });
+      let data;
+      if (abono) {
+        data = await abonosAPI.update(abono.id, form);
+      } else {
+        data = await abonosAPI.create({ ...form, cliente_id: clienteId });
+      }
       onSaved(data.data);
       onClose();
     } catch (err) {
@@ -40,7 +52,7 @@ export default function AbonoForm({ open, onClose, clienteId, clienteNombre, onS
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`Nuevo abono — ${clienteNombre}`}>
+    <Modal open={open} onClose={onClose} title={abono ? `Editar abono — ${clienteNombre}` : `Nuevo abono — ${clienteNombre}`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {apiError && <Alert msg={apiError} onClose={() => setApiError('')} />}
 
@@ -54,7 +66,9 @@ export default function AbonoForm({ open, onClose, clienteId, clienteNombre, onS
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', paddingTop: 4 }}>
           <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
-          <Btn onClick={handleSubmit} loading={loading} color="var(--green)">+ Registrar abono</Btn>
+          <Btn onClick={handleSubmit} loading={loading} color="var(--green)">
+            {abono ? 'Guardar cambios' : '+ Registrar abono'}
+          </Btn>
         </div>
       </div>
     </Modal>

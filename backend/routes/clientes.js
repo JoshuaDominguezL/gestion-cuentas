@@ -9,7 +9,6 @@ router.get('/', async (req, res) => {
       SELECT 
         c.id,
         c.nombre,
-        c.notas,
         c.creado_en,
         (COALESCE(d.total_cargos, 0) - COALESCE(a.total_abonos, 0)) AS total_pendiente,
         COALESCE(d.total_historico, 0) AS total_historico,
@@ -50,30 +49,54 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// POST crear cliente
+// POST crear cliente y su primera deuda
 router.post('/', async (req, res) => {
-  const { nombre, notas } = req.body;
+  const { nombre, descripcion, monto } = req.body;
   if (!nombre?.trim()) return res.status(400).json({ ok: false, error: 'El nombre es requerido' });
+  
+  const conn = await pool.getConnection();
   try {
-    const [result] = await pool.query(
-      'INSERT INTO clientes (nombre, notas) VALUES (?, ?)',
-      [nombre.trim(), notas || null]
+    await conn.beginTransaction();
+
+    // 1. Crear el cliente
+    const [clientResult] = await conn.query(
+      'INSERT INTO clientes (nombre) VALUES (?)',
+      [nombre.trim()]
     );
-    const [rows] = await pool.query('SELECT * FROM clientes WHERE id = ?', [result.insertId]);
+    const clienteId = clientResult.insertId;
+
+    // 2. Crear la deuda inicial si se proporcionó descripción y monto
+    if (descripcion?.trim() && monto && !isNaN(monto)) {
+      await conn.query(
+        'INSERT INTO deudas (cliente_id, descripcion, monto, fecha_registro) VALUES (?, ?, ?, ?)',
+        [clienteId, descripcion.trim(), Number(monto), new Date().toISOString().slice(0, 10)]
+      );
+    }
+
+    await conn.commit();
+
+    const [rows] = await pool.query(`
+      SELECT c.*, 0 as total_pendiente, 0 as total_historico, 0 as items_pendientes 
+      FROM clientes c WHERE c.id = ?
+    `, [clienteId]);
+    
     res.status(201).json({ ok: true, data: rows[0] });
   } catch (err) {
+    await conn.rollback();
     res.status(500).json({ ok: false, error: err.message });
+  } finally {
+    conn.release();
   }
 });
 
 // PUT actualizar cliente
 router.put('/:id', async (req, res) => {
-  const { nombre, notas } = req.body;
+  const { nombre } = req.body;
   if (!nombre?.trim()) return res.status(400).json({ ok: false, error: 'El nombre es requerido' });
   try {
     const [result] = await pool.query(
-      'UPDATE clientes SET nombre = ?, notas = ? WHERE id = ?',
-      [nombre.trim(), notas || null, req.params.id]
+      'UPDATE clientes SET nombre = ? WHERE id = ?',
+      [nombre.trim(), req.params.id]
     );
     if (!result.affectedRows) return res.status(404).json({ ok: false, error: 'Cliente no encontrado' });
     const [rows] = await pool.query('SELECT * FROM clientes WHERE id = ?', [req.params.id]);

@@ -13,6 +13,7 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
   const [formOpen, setFormOpen] = useState(false);
   const [abonoFormOpen, setAbonoFormOpen] = useState(false);
   const [editDeuda, setEditDeuda] = useState(null);
+  const [editAbono, setEditAbono] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
   const [confirmDelAbono, setConfirmDelAbono] = useState(null);
   const [delLoading, setDelLoading] = useState(false);
@@ -59,7 +60,11 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
   }
 
   function handleAbonoSaved(abono) {
-    setAbonos(prev => [abono, ...prev]);
+    setAbonos(prev => {
+      const idx = prev.findIndex(a => a.id === abono.id);
+      if (idx >= 0) { const a = [...prev]; a[idx] = abono; return a; }
+      return [abono, ...prev];
+    });
     showToast('✓ Abono registrado');
     if (onClienteUpdated) onClienteUpdated();
   }
@@ -105,7 +110,6 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
           <div>
             <h2 style={{ fontFamily: 'var(--font-head)', fontSize: 26, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{cliente.nombre}</h2>
-            {cliente.notas && <p style={{ fontSize: 13, color: 'var(--text2)', marginTop: 4 }}>{cliente.notas}</p>}
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <Btn variant="ghost" onClick={() => setAbonoFormOpen(true)}>+ Abono</Btn>
@@ -153,7 +157,10 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {abonos.map(a => (
-              <AbonoRow key={a.id} abono={a} onDelete={() => setConfirmDelAbono(a)} />
+              <AbonoRow key={a.id} abono={a} 
+                onEdit={() => { setEditAbono(a); setAbonoFormOpen(true); }}
+                onDelete={() => setConfirmDelAbono(a)} 
+              />
             ))}
           </div>
         )
@@ -162,8 +169,8 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
       <DeudaForm open={formOpen} onClose={() => { setFormOpen(false); setEditDeuda(null); }}
         clienteId={cliente.id} clienteNombre={cliente.nombre} deuda={editDeuda} onSaved={handleSaved} />
 
-      <AbonoForm open={abonoFormOpen} onClose={() => setAbonoFormOpen(false)}
-        clienteId={cliente.id} clienteNombre={cliente.nombre} onSaved={handleAbonoSaved} />
+      <AbonoForm open={abonoFormOpen} onClose={() => { setAbonoFormOpen(false); setEditAbono(null); }}
+        clienteId={cliente.id} clienteNombre={cliente.nombre} abono={editAbono} onSaved={handleAbonoSaved} />
 
       <ConfirmDialog open={!!confirmDel} onClose={() => setConfirmDel(null)} onConfirm={eliminar}
         loading={delLoading} title="Eliminar cargo"
@@ -189,7 +196,7 @@ function TabBtn({ children, active, onClick }) {
   );
 }
 
-function AbonoRow({ abono, onDelete }) {
+function AbonoRow({ abono, onEdit, onDelete }) {
   return (
     <div style={{
       background: 'var(--bg2)', border: '1px solid var(--border)',
@@ -214,6 +221,7 @@ function AbonoRow({ abono, onDelete }) {
       </div>
 
       <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+        <Btn variant="ghost" size="sm" onClick={onEdit}>✏️</Btn>
         <Btn variant="danger" size="sm" onClick={onDelete}>🗑️</Btn>
       </div>
     </div>
