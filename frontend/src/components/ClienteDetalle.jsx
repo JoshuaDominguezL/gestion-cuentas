@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { deudasAPI, abonosAPI } from '../api.js';
-import { Btn, Badge, Spinner, Empty, Alert, formatCurrency, formatDate } from './UI.jsx';
+import { Btn, Badge, Spinner, Empty, Alert, formatCurrency, formatDate, useIsMobile } from './UI.jsx';
 import DeudaForm from './DeudaForm.jsx';
 import AbonoForm from './AbonoForm.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 
 export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
+  const isMobile = useIsMobile();
   const [deudas, setDeudas] = useState([]);
   const [abonos, setAbonos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,21 +109,25 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
           ← Volver a clientes
         </button>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div>
-            <h2 style={{ fontFamily: 'var(--font-head)', fontSize: 26, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{cliente.nombre}</h2>
+          <div style={{ minWidth: 0, flex: isMobile ? '1 1 100%' : 'initial' }}>
+            <h2 style={{ fontFamily: 'var(--font-head)', fontSize: isMobile ? 22 : 26, fontWeight: 800, color: 'var(--text)', marginBottom: 4, wordBreak: 'break-word' }}>{cliente.nombre}</h2>
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Btn variant="ghost" onClick={() => setAbonoFormOpen(true)}>+ Abono</Btn>
-            <Btn onClick={() => { setEditDeuda(null); setFormOpen(true); }}>+ Cargo</Btn>
+          <div style={{ display: 'flex', gap: 10, width: isMobile ? '100%' : 'auto' }}>
+            <Btn variant="ghost" onClick={() => setAbonoFormOpen(true)} style={isMobile ? { flex: 1, justifyContent: 'center' } : undefined}>+ Abono</Btn>
+            <Btn onClick={() => { setEditDeuda(null); setFormOpen(true); }} style={isMobile ? { flex: 1, justifyContent: 'center' } : undefined}>+ Cargo</Btn>
           </div>
         </div>
       </div>
 
       {/* Resumen */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, marginBottom: 28 }}>
-        <StatCard label="Total cargos" value={formatCurrency(totalPendiente)} color="var(--accent)" />
-        <StatCard label="Total abonos" value={formatCurrency(totalAbonado)} color="var(--green)" />
-        <StatCard label="Saldo pendiente" value={formatCurrency(saldoReal)} color={saldoReal > 0 ? 'var(--blue)' : 'var(--text3)'} />
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
+        gap: isMobile ? 10 : 14, marginBottom: isMobile ? 22 : 28
+      }}>
+        <StatCard label="Total cargos" value={formatCurrency(totalPendiente)} color="var(--accent)" compact={isMobile} />
+        <StatCard label="Total abonos" value={formatCurrency(totalAbonado)} color="var(--green)" compact={isMobile} />
+        <StatCard label="Saldo pendiente" value={formatCurrency(saldoReal)} color={saldoReal > 0 ? 'var(--blue)' : 'var(--text3)'} compact={isMobile} span={isMobile} />
       </div>
 
       {/* Tabs */}
@@ -147,7 +152,7 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {deudas.map(d => (
-              <DeudaRow key={d.id} deuda={d} onEdit={() => { setEditDeuda(d); setFormOpen(true); }} onDelete={() => setConfirmDel(d)} onTogglePago={() => togglePago(d)} />
+              <DeudaRow key={d.id} deuda={d} isMobile={isMobile} onEdit={() => { setEditDeuda(d); setFormOpen(true); }} onDelete={() => setConfirmDel(d)} onTogglePago={() => togglePago(d)} />
             ))}
           </div>
         )
@@ -157,9 +162,9 @@ export default function ClienteDetalle({ cliente, onBack, onClienteUpdated }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {abonos.map(a => (
-              <AbonoRow key={a.id} abono={a} 
+              <AbonoRow key={a.id} abono={a} isMobile={isMobile}
                 onEdit={() => { setEditAbono(a); setAbonoFormOpen(true); }}
-                onDelete={() => setConfirmDelAbono(a)} 
+                onDelete={() => setConfirmDelAbono(a)}
               />
             ))}
           </div>
@@ -196,83 +201,110 @@ function TabBtn({ children, active, onClick }) {
   );
 }
 
-function AbonoRow({ abono, onEdit, onDelete }) {
+function AbonoRow({ abono, onEdit, onDelete, isMobile }) {
+  const btnStyle = isMobile ? { padding: '8px 16px', fontSize: 14 } : undefined;
+  const acciones = (
+    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      <Btn variant="ghost" size="sm" onClick={onEdit} style={btnStyle}>✏️</Btn>
+      <Btn variant="danger" size="sm" onClick={onDelete} style={btnStyle}>🗑️</Btn>
+    </div>
+  );
   return (
     <div style={{
       background: 'var(--bg2)', border: '1px solid var(--border)',
-      borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', alignItems: 'center',
-      gap: 14, flexWrap: 'wrap'
+      borderRadius: 'var(--radius)', padding: '14px 16px', display: 'flex',
+      flexDirection: 'column', gap: isMobile ? 12 : 0
     }}>
-      <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--green)', color: '#0d0f14', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
-        $
-      </div>
-
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>
-          Abono recibido
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%' }}>
+        <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--green)', color: '#0d0f14', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
+          $
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text3)' }}>
-          📅 {formatDate(abono.fecha_registro)}
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', marginBottom: 2 }}>
+            Abono recibido
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+            📅 {formatDate(abono.fecha_registro)}
+          </div>
         </div>
-      </div>
 
-      <div style={{ fontFamily: 'var(--font-head)', fontSize: 16, fontWeight: 700, color: 'var(--green)', flexShrink: 0 }}>
-        {formatCurrency(abono.monto)}
-      </div>
+        <div style={{ fontFamily: 'var(--font-head)', fontSize: 16, fontWeight: 700, color: 'var(--green)', flexShrink: 0 }}>
+          {formatCurrency(abono.monto)}
+        </div>
 
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <Btn variant="ghost" size="sm" onClick={onEdit}>✏️</Btn>
-        <Btn variant="danger" size="sm" onClick={onDelete}>🗑️</Btn>
+        {!isMobile && acciones}
       </div>
+      {isMobile && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+          {acciones}
+        </div>
+      )}
     </div>
   );
 }
 
-function StatCard({ label, value, color }) {
+function StatCard({ label, value, color, compact, span }) {
   return (
-    <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '16px 20px' }}>
+    <div style={{
+      gridColumn: span ? '1 / -1' : 'auto',
+      background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 'var(--radius)',
+      padding: compact ? '12px 16px' : '16px 20px'
+    }}>
       <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text3)', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, fontFamily: 'var(--font-head)', color }}>{value}</div>
+      <div style={{ fontSize: compact ? 18 : 22, fontWeight: 800, fontFamily: 'var(--font-head)', color }}>{value}</div>
     </div>
   );
 }
 
-function DeudaRow({ deuda, onEdit, onDelete, onTogglePago }) {
+function DeudaRow({ deuda, onEdit, onDelete, onTogglePago, isMobile }) {
   const pagado = !!deuda.pagado;
+  const btnStyle = isMobile ? { padding: '8px 16px', fontSize: 14 } : undefined;
+  const badge = <Badge color={pagado ? 'green' : 'red'}>{pagado ? 'Pagado' : 'Pendiente'}</Badge>;
+  const acciones = (
+    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+      <Btn variant="ghost" size="sm" onClick={onEdit} style={btnStyle}>✏️</Btn>
+      <Btn variant="danger" size="sm" onClick={onDelete} style={btnStyle}>🗑️</Btn>
+    </div>
+  );
   return (
     <div style={{
       background: 'var(--bg2)', border: `1px solid ${pagado ? 'var(--border)' : 'var(--border2)'}`,
-      borderRadius: 'var(--radius)', padding: '14px 18px', display: 'flex', alignItems: 'center',
-      gap: 14, flexWrap: 'wrap', opacity: pagado ? 0.65 : 1, transition: 'all 0.15s'
+      borderRadius: 'var(--radius)', padding: '14px 16px', display: 'flex',
+      flexDirection: 'column', gap: isMobile ? 12 : 0, opacity: pagado ? 0.65 : 1, transition: 'all 0.15s'
     }}>
-      <button onClick={onTogglePago} title={pagado ? 'Marcar como pendiente' : 'Marcar como pagado'}
-        style={{
-          width: 22, height: 22, borderRadius: '50%', border: `2px solid ${pagado ? 'var(--green)' : 'var(--border2)'}`,
-          background: pagado ? 'var(--green)' : 'transparent', cursor: 'pointer', flexShrink: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0d0f14', fontSize: 12, fontWeight: 700
-        }}>
-        {pagado ? '✓' : ''}
-      </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%' }}>
+        <button onClick={onTogglePago} title={pagado ? 'Marcar como pendiente' : 'Marcar como pagado'}
+          style={{
+            width: 22, height: 22, borderRadius: '50%', border: `2px solid ${pagado ? 'var(--green)' : 'var(--border2)'}`,
+            background: pagado ? 'var(--green)' : 'transparent', cursor: 'pointer', flexShrink: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0d0f14', fontSize: 12, fontWeight: 700
+          }}>
+          {pagado ? '✓' : ''}
+        </button>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: pagado ? 'var(--text3)' : 'var(--text)', textDecoration: pagado ? 'line-through' : 'none', marginBottom: 2 }}>
-          {deuda.descripcion}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, color: pagado ? 'var(--text3)' : 'var(--text)', textDecoration: pagado ? 'line-through' : 'none', marginBottom: 2 }}>
+            {deuda.descripcion}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text3)' }}>
+            📅 {formatDate(deuda.fecha_registro)}
+          </div>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text3)' }}>
-          📅 {formatDate(deuda.fecha_registro)}
+
+        <div style={{ fontFamily: 'var(--font-head)', fontSize: 16, fontWeight: 700, color: pagado ? 'var(--text3)' : 'var(--accent)', flexShrink: 0 }}>
+          {formatCurrency(deuda.monto)}
         </div>
-      </div>
 
-      <div style={{ fontFamily: 'var(--font-head)', fontSize: 16, fontWeight: 700, color: pagado ? 'var(--text3)' : 'var(--accent)', flexShrink: 0 }}>
-        {formatCurrency(deuda.monto)}
+        {!isMobile && badge}
+        {!isMobile && acciones}
       </div>
-
-      <Badge color={pagado ? 'green' : 'red'}>{pagado ? 'Pagado' : 'Pendiente'}</Badge>
-
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <Btn variant="ghost" size="sm" onClick={onEdit}>✏️</Btn>
-        <Btn variant="danger" size="sm" onClick={onDelete}>🗑️</Btn>
-      </div>
+      {isMobile && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+          {badge}
+          {acciones}
+        </div>
+      )}
     </div>
   );
 }

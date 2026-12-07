@@ -1,5 +1,20 @@
 import React from 'react';
 
+// ── Hook: detecta viewport móvil ─────────────────
+export function useIsMobile(breakpoint = 640) {
+  const [isMobile, setIsMobile] = React.useState(
+    typeof window !== 'undefined' ? window.innerWidth <= breakpoint : false
+  );
+  React.useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${breakpoint}px)`);
+    const handler = e => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, [breakpoint]);
+  return isMobile;
+}
+
 // ── Spinner ──────────────────────────────────────
 export function Spinner({ size = 20, color = 'var(--accent)' }) {
   return (
@@ -54,8 +69,8 @@ export function Input({ label, error, ...props }) {
         {...props}
         style={{
           background: 'var(--bg)', border: `1px solid ${error ? 'var(--red)' : 'var(--border2)'}`,
-          borderRadius: 'var(--radius-sm)', padding: '8px 12px', color: 'var(--text)',
-          fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none', width: '100%',
+          borderRadius: 'var(--radius-sm)', padding: '10px 12px', color: 'var(--text)',
+          fontSize: 16, fontFamily: 'var(--font-body)', outline: 'none', width: '100%',
           transition: 'border-color 0.15s',
           ...props.style
         }}
@@ -76,8 +91,8 @@ export function Textarea({ label, error, ...props }) {
         {...props}
         style={{
           background: 'var(--bg)', border: `1px solid ${error ? 'var(--red)' : 'var(--border2)'}`,
-          borderRadius: 'var(--radius-sm)', padding: '8px 12px', color: 'var(--text)',
-          fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none', resize: 'vertical',
+          borderRadius: 'var(--radius-sm)', padding: '10px 12px', color: 'var(--text)',
+          fontSize: 16, fontFamily: 'var(--font-body)', outline: 'none', resize: 'vertical',
           minHeight: 72, width: '100%', transition: 'border-color 0.15s',
           ...props.style
         }}
@@ -91,23 +106,25 @@ export function Textarea({ label, error, ...props }) {
 
 // ── Modal ────────────────────────────────────────
 export function Modal({ open, onClose, title, children, width = 480 }) {
+  const isMobile = useIsMobile();
   if (!open) return null;
   return (
     <div
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16,
-        animation: 'fadeIn 0.15s ease'
+        display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center',
+        zIndex: 1000, padding: isMobile ? 0 : 16, animation: 'fadeIn 0.15s ease'
       }}
     >
       <div
         onClick={e => e.stopPropagation()}
         style={{
           background: 'var(--bg2)', border: '1px solid var(--border2)',
-          borderRadius: 'var(--radius)', padding: 28, width: '100%', maxWidth: width,
+          borderRadius: isMobile ? 'var(--radius) var(--radius) 0 0' : 'var(--radius)',
+          padding: isMobile ? 20 : 28, width: '100%', maxWidth: isMobile ? '100%' : width,
           boxShadow: 'var(--shadow-lg)', animation: 'fadeIn 0.2s ease',
-          maxHeight: '90vh', overflowY: 'auto'
+          maxHeight: isMobile ? '92vh' : '90vh', overflowY: 'auto'
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
