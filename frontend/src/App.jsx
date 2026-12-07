@@ -11,6 +11,33 @@ function leerUsuarioGuardado() {
   catch { return null; }
 }
 
+// Dirección por defecto al elegir cada campo de orden
+const DIR_DEFECTO = { nombre: 'asc', fecha: 'desc', deuda: 'desc' };
+
+// Etiqueta que describe la dirección actual según el campo
+const ETIQUETA_DIR = {
+  nombre: { asc: 'A → Z', desc: 'Z → A' },
+  fecha: { desc: 'Recientes primero', asc: 'Antiguas primero' },
+  deuda: { desc: 'Mayor deuda', asc: 'Menor deuda' },
+};
+
+// Estilos compartidos de los controles de filtro/orden
+const SELECT_STYLE = {
+  appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none',
+  background: 'var(--bg2)', border: '1px solid var(--border2)', color: 'var(--text)',
+  borderRadius: 'var(--radius-sm)', padding: '8px 30px 8px 12px', fontSize: 14,
+  fontFamily: 'var(--font-body)', cursor: 'pointer', outline: 'none',
+};
+const FLECHA_STYLE = {
+  position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)',
+  pointerEvents: 'none', color: 'var(--text3)', fontSize: 10,
+};
+const DATE_INPUT_STYLE = {
+  background: 'var(--bg2)', border: '1px solid var(--border2)', color: 'var(--text)',
+  borderRadius: 'var(--radius-sm)', padding: '7px 10px', fontSize: 16,
+  fontFamily: 'var(--font-body)', outline: 'none', colorScheme: 'dark', cursor: 'pointer',
+};
+
 export default function App() {
   const isMobile = useIsMobile();
   const [usuario, setUsuario] = useState(leerUsuarioGuardado);
@@ -18,6 +45,12 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState(() => localStorage.getItem('ordenCampo') || 'nombre');
+  const [sortDir, setSortDir] = useState(() => localStorage.getItem('ordenDir') || 'asc');
+  const [dateMode, setDateMode] = useState('todas'); // 'todas' | 'mes' | 'rango'
+  const [mesFiltro, setMesFiltro] = useState('');     // 'YYYY-MM'
+  const [desde, setDesde] = useState('');             // 'YYYY-MM-DD'
+  const [hasta, setHasta] = useState('');             // 'YYYY-MM-DD'
   const [formOpen, setFormOpen] = useState(false);
   const [editCliente, setEditCliente] = useState(null);
   const [viendoCliente, setViendoCliente] = useState(null);
@@ -53,6 +86,29 @@ export default function App() {
     setClientes([]);
   }
 
+  function cambiarCampoOrden(campo) {
+    const dir = DIR_DEFECTO[campo];
+    setSortBy(campo);
+    setSortDir(dir);
+    localStorage.setItem('ordenCampo', campo);
+    localStorage.setItem('ordenDir', dir);
+  }
+
+  function invertirOrden() {
+    setSortDir(prev => {
+      const nueva = prev === 'asc' ? 'desc' : 'asc';
+      localStorage.setItem('ordenDir', nueva);
+      return nueva;
+    });
+  }
+
+  function limpiarFiltroFecha() {
+    setDateMode('todas');
+    setMesFiltro('');
+    setDesde('');
+    setHasta('');
+  }
+
   function showToast(msg) { setToast(msg); setTimeout(() => setToast(''), 3000); }
 
   function handleSaved(cliente) {
@@ -75,9 +131,35 @@ export default function App() {
     finally { setDelLoading(false); }
   }
 
+  function enRangoFecha(creadoEn) {
+    if (dateMode === 'todas') return true;
+    const d = new Date(creadoEn);
+    if (isNaN(d)) return true;
+    if (dateMode === 'mes') {
+      if (!mesFiltro) return true;
+      const [y, m] = mesFiltro.split('-').map(Number);
+      return d.getFullYear() === y && d.getMonth() + 1 === m;
+    }
+    // rango
+    if (desde && d < new Date(desde + 'T00:00:00')) return false;
+    if (hasta && d > new Date(hasta + 'T23:59:59')) return false;
+    return true;
+  }
+
+  const hayFiltro = !!search || dateMode !== 'todas';
+
   const filtered = clientes.filter(c =>
-    !search || c.nombre.toLowerCase().includes(search.toLowerCase())
+    (!search || c.nombre.toLowerCase().includes(search.toLowerCase())) &&
+    enRangoFecha(c.creado_en)
   );
+
+  const ordenados = [...filtered].sort((a, b) => {
+    let cmp;
+    if (sortBy === 'fecha') cmp = new Date(a.creado_en) - new Date(b.creado_en);
+    else if (sortBy === 'deuda') cmp = Number(a.total_pendiente || 0) - Number(b.total_pendiente || 0);
+    else cmp = a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
 
   const totalGlobal = clientes.reduce((s, c) => s + Number(c.total_pendiente || 0), 0);
   const conDeuda = clientes.filter(c => Number(c.total_pendiente) > 0).length;
@@ -137,18 +219,75 @@ export default function App() {
           style={isMobile ? { flex: 1, justifyContent: 'center' } : undefined}>+ Nuevo cliente</Btn>
       </div>
 
+      {/* Controles de orden */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, color: 'var(--text3)', flexShrink: 0 }}>Ordenar por</span>
+        <div style={{ position: 'relative' }}>
+          <select
+            value={sortBy}
+            onChange={e => cambiarCampoOrden(e.target.value)}
+            style={{
+              appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none',
+              background: 'var(--bg2)', border: '1px solid var(--border2)', color: 'var(--text)',
+              borderRadius: 'var(--radius-sm)', padding: '8px 30px 8px 12px', fontSize: 14,
+              fontFamily: 'var(--font-body)', cursor: 'pointer', outline: 'none'
+            }}
+          >
+            <option value="nombre">Nombre</option>
+            <option value="fecha">Fecha</option>
+            <option value="deuda">Deuda</option>
+          </select>
+          <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text3)', fontSize: 10 }}>▼</span>
+        </div>
+        <Btn variant="ghost" size="sm" onClick={invertirOrden} title="Invertir orden"
+          style={{ padding: '8px 12px', fontSize: 13 }}>
+          {sortDir === 'asc' ? '↑' : '↓'} {ETIQUETA_DIR[sortBy][sortDir]}
+        </Btn>
+      </div>
+
+      {/* Filtro por fecha de creación */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, color: 'var(--text3)', flexShrink: 0 }}>Filtrar por fecha</span>
+        <div style={{ position: 'relative' }}>
+          <select value={dateMode} onChange={e => setDateMode(e.target.value)} style={SELECT_STYLE}>
+            <option value="todas">Todas</option>
+            <option value="mes">Por mes</option>
+            <option value="rango">Por rango</option>
+          </select>
+          <span style={FLECHA_STYLE}>▼</span>
+        </div>
+
+        {dateMode === 'mes' && (
+          <input type="month" value={mesFiltro} onChange={e => setMesFiltro(e.target.value)} style={DATE_INPUT_STYLE} />
+        )}
+
+        {dateMode === 'rango' && (
+          <>
+            <span style={{ fontSize: 12, color: 'var(--text3)' }}>Desde</span>
+            <input type="date" value={desde} onChange={e => setDesde(e.target.value)} max={hasta || undefined} style={DATE_INPUT_STYLE} />
+            <span style={{ fontSize: 12, color: 'var(--text3)' }}>Hasta</span>
+            <input type="date" value={hasta} onChange={e => setHasta(e.target.value)} min={desde || undefined} style={DATE_INPUT_STYLE} />
+          </>
+        )}
+
+        {dateMode !== 'todas' && (
+          <Btn variant="ghost" size="sm" onClick={limpiarFiltroFecha} title="Quitar filtro de fecha"
+            style={{ padding: '8px 12px', fontSize: 13 }}>✕ Limpiar</Btn>
+        )}
+      </div>
+
       {error && <Alert msg={error} onClose={() => setError('')} style={{ marginBottom: 16 }} />}
 
       {/* Lista de clientes */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 64 }}><Spinner size={36} /></div>
-      ) : filtered.length === 0 ? (
-        search
-          ? <Empty title="Sin resultados" desc={`No se encontró ningún cliente con "${search}"`} />
+      ) : ordenados.length === 0 ? (
+        hayFiltro
+          ? <Empty title="Sin resultados" desc="Ningún cliente coincide con los filtros aplicados" />
           : <Empty title="Sin clientes aún" desc='Haz clic en "+ Nuevo cliente" para comenzar' />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.map((c, i) => (
+          {ordenados.map((c, i) => (
             <ClienteCard
               key={c.id}
               cliente={c}
