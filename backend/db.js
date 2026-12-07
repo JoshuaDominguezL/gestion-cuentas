@@ -11,6 +11,8 @@ const dbConfig = {
   connectionLimit: 10,
   queueLimit: 0,
   timezone: '+00:00',
+  // TLS para bases de datos gestionadas (TiDB, Aiven, etc.): DB_SSL=true
+  ...(process.env.DB_SSL === 'true' ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
 };
 
 const pool = mysql2.createPool(dbConfig);
@@ -29,8 +31,9 @@ async function initDatabase() {
   }
 }
 
-// Migración idempotente: crea la tabla de usuarios, siembra dos usuarios
-// y agrega la columna usuario_id a clientes si aún no existe.
+// Provisiona el esquema completo de forma idempotente: crea todas las tablas
+// si no existen, siembra dos usuarios y migra instalaciones antiguas de
+// clientes que aún no tengan la columna usuario_id.
 async function ensureSchema(conn) {
   await conn.query(`
     CREATE TABLE IF NOT EXISTS usuarios (
@@ -47,6 +50,47 @@ async function ensureSchema(conn) {
     console.log('Usuarios iniciales creados');
   }
 
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS clientes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      usuario_id INT,
+      nombre VARCHAR(100) NOT NULL,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      CONSTRAINT fk_clientes_usuario FOREIGN KEY (usuario_id)
+        REFERENCES usuarios(id) ON DELETE CASCADE ON UPDATE CASCADE
+    )
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS deudas (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NOT NULL,
+      descripcion TEXT NOT NULL,
+      monto DECIMAL(12, 2) NOT NULL,
+      pagado TINYINT(1) DEFAULT 0,
+      fecha_registro DATE,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      CONSTRAINT fk_deudas_cliente FOREIGN KEY (cliente_id)
+        REFERENCES clientes(id) ON DELETE CASCADE ON UPDATE CASCADE
+    )
+  `);
+
+  await conn.query(`
+    CREATE TABLE IF NOT EXISTS abonos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      cliente_id INT NOT NULL,
+      monto DECIMAL(12, 2) NOT NULL,
+      fecha_registro DATE,
+      creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      CONSTRAINT fk_abonos_cliente FOREIGN KEY (cliente_id)
+        REFERENCES clientes(id) ON DELETE CASCADE ON UPDATE CASCADE
+    )
+  `);
+
+  // Migración para instalaciones antiguas: clientes sin la columna usuario_id
   const [cols] = await conn.query(
     `SELECT COLUMN_NAME FROM information_schema.COLUMNS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clientes' AND COLUMN_NAME = 'usuario_id'`
