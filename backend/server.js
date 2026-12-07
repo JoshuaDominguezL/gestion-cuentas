@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const { initDatabase } = require('./db');
 
+const usuariosRouter = require('./routes/usuarios');
 const clientesRouter = require('./routes/clientes');
 const deudasRouter = require('./routes/deudas');
 const abonosRouter = require('./routes/abonos');
@@ -19,6 +20,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Rutas
+app.use('/api/usuarios', usuariosRouter);
 app.use('/api/clientes', clientesRouter);
 app.use('/api/deudas', deudasRouter);
 app.use('/api/abonos', abonosRouter);

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, Btn, Input, Textarea, Alert } from './UI.jsx';
 import { clientesAPI } from '../api.js';
 
-export default function ClienteForm({ open, onClose, cliente, onSaved }) {
+export default function ClienteForm({ open, onClose, cliente, usuarioId, onSaved }) {
   const [form, setForm] = useState({ nombre: '', descripcion: '', monto: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -32,7 +32,7 @@ export default function ClienteForm({ open, onClose, cliente, onSaved }) {
     setLoading(true);
     setApiError('');
     try {
-      const data = await (cliente ? clientesAPI.update(cliente.id, { nombre: form.nombre }) : clientesAPI.create(form));
+      const data = await (cliente ? clientesAPI.update(cliente.id, { nombre: form.nombre }) : clientesAPI.create({ ...form, usuario_id: usuarioId }));
       onSaved(data.data);
       onClose();
     } catch (err) {

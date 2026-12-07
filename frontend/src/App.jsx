@@ -4,9 +4,16 @@ import { Btn, Spinner, Empty, Alert, Badge, formatCurrency, formatDate, useIsMob
 import ClienteForm from './components/ClienteForm.jsx';
 import ClienteDetalle from './components/ClienteDetalle.jsx';
 import ConfirmDialog from './components/ConfirmDialog.jsx';
+import SelectorUsuario from './components/SelectorUsuario.jsx';
+
+function leerUsuarioGuardado() {
+  try { return JSON.parse(localStorage.getItem('usuarioActivo')) || null; }
+  catch { return null; }
+}
 
 export default function App() {
   const isMobile = useIsMobile();
+  const [usuario, setUsuario] = useState(leerUsuarioGuardado);
   const [clientes, setClientes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -19,19 +26,32 @@ export default function App() {
   const [toast, setToast] = useState('');
 
   const cargar = useCallback(async () => {
+    if (!usuario) return;
     setLoading(true);
     setError('');
     try {
-      const res = await clientesAPI.getAll();
+      const res = await clientesAPI.getAll(usuario.id);
       setClientes(res.data);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [usuario]);
 
   useEffect(() => { cargar(); }, [cargar]);
+
+  function seleccionarUsuario(u) {
+    setUsuario(u);
+    localStorage.setItem('usuarioActivo', JSON.stringify(u));
+  }
+
+  function cambiarUsuario() {
+    setUsuario(null);
+    localStorage.removeItem('usuarioActivo');
+    setViendoCliente(null);
+    setClientes([]);
+  }
 
   function showToast(msg) { setToast(msg); setTimeout(() => setToast(''), 3000); }
 
@@ -62,12 +82,17 @@ export default function App() {
   const totalGlobal = clientes.reduce((s, c) => s + Number(c.total_pendiente || 0), 0);
   const conDeuda = clientes.filter(c => Number(c.total_pendiente) > 0).length;
 
+  // Si no hay usuario activo, mostrar la selección de perfil
+  if (!usuario) {
+    return <SelectorUsuario onSelect={seleccionarUsuario} />;
+  }
+
   // Si hay un cliente seleccionado, mostrar detalle
   if (viendoCliente) {
     const clienteActual = clientes.find(c => c.id === viendoCliente.id) || viendoCliente;
     return (
       <div style={{ maxWidth: 860, margin: '0 auto', padding: isMobile ? '20px 14px' : '32px 20px' }}>
-        <Header isMobile={isMobile} />
+        <Header isMobile={isMobile} usuario={usuario} onCambiar={cambiarUsuario} />
         <ClienteDetalle
           cliente={clienteActual}
           onBack={() => setViendoCliente(null)}
@@ -79,7 +104,7 @@ export default function App() {
 
   return (
     <div style={{ maxWidth: 860, margin: '0 auto', padding: isMobile ? '20px 14px' : '32px 20px' }}>
-      <Header isMobile={isMobile} />
+      <Header isMobile={isMobile} usuario={usuario} onCambiar={cambiarUsuario} />
 
       {/* Stats globales */}
       <div style={{
@@ -144,7 +169,7 @@ export default function App() {
       )}
 
       <ClienteForm open={formOpen} onClose={() => { setFormOpen(false); setEditCliente(null); }}
-        cliente={editCliente} onSaved={handleSaved} />
+        cliente={editCliente} usuarioId={usuario.id} onSaved={handleSaved} />
 
       <ConfirmDialog open={!!confirmDel} onClose={() => setConfirmDel(null)} onConfirm={eliminar}
         loading={delLoading} title="Eliminar cliente"
@@ -153,13 +178,21 @@ export default function App() {
   );
 }
 
-function Header({ isMobile }) {
+function Header({ isMobile, usuario, onCambiar }) {
   return (
     <div style={{ marginBottom: isMobile ? 24 : 32 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <h1 style={{ fontFamily: 'var(--font-head)', fontSize: isMobile ? 23 : 28, fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.5px' }}>
           Cuentas del Negocio
         </h1>
+        {usuario && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--bg2)', border: '1px solid var(--border2)', borderRadius: 999, padding: '5px 6px 5px 12px' }}>
+            <span style={{ fontSize: 13, color: 'var(--text2)' }}>
+              👤 <strong style={{ color: 'var(--text)', fontWeight: 600 }}>{usuario.nombre}</strong>
+            </span>
+            <Btn variant="ghost" size="sm" onClick={onCambiar} title="Cambiar de usuario">Cambiar</Btn>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -2,11 +2,13 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../db');
 
-// GET todos los clientes con total de deuda
+// GET todos los clientes con total de deuda (filtrado por usuario)
 router.get('/', async (req, res) => {
+  const { usuario_id } = req.query;
+  if (!usuario_id) return res.status(400).json({ ok: false, error: 'El usuario es requerido' });
   try {
     const [rows] = await pool.query(`
-      SELECT 
+      SELECT
         c.id,
         c.nombre,
         c.creado_en,
@@ -15,7 +17,7 @@ router.get('/', async (req, res) => {
         COALESCE(d.items_pendientes, 0) AS items_pendientes
       FROM clientes c
       LEFT JOIN (
-        SELECT 
+        SELECT
           cliente_id,
           SUM(CASE WHEN pagado = 0 THEN monto ELSE 0 END) AS total_cargos,
           SUM(monto) AS total_historico,
@@ -24,14 +26,15 @@ router.get('/', async (req, res) => {
         GROUP BY cliente_id
       ) d ON c.id = d.cliente_id
       LEFT JOIN (
-        SELECT 
+        SELECT
           cliente_id,
           SUM(monto) AS total_abonos
         FROM abonos
         GROUP BY cliente_id
       ) a ON c.id = a.cliente_id
+      WHERE c.usuario_id = ?
       ORDER BY c.nombre ASC
-    `);
+    `, [usuario_id]);
     res.json({ ok: true, data: rows });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -51,17 +54,18 @@ router.get('/:id', async (req, res) => {
 
 // POST crear cliente y su primera deuda
 router.post('/', async (req, res) => {
-  const { nombre, descripcion, monto } = req.body;
+  const { nombre, descripcion, monto, usuario_id } = req.body;
   if (!nombre?.trim()) return res.status(400).json({ ok: false, error: 'El nombre es requerido' });
-  
+  if (!usuario_id) return res.status(400).json({ ok: false, error: 'El usuario es requerido' });
+
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
 
     // 1. Crear el cliente
     const [clientResult] = await conn.query(
-      'INSERT INTO clientes (nombre) VALUES (?)',
-      [nombre.trim()]
+      'INSERT INTO clientes (nombre, usuario_id) VALUES (?, ?)',
+      [nombre.trim(), usuario_id]
     );
     const clienteId = clientResult.insertId;
 

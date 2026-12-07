@@ -15,9 +15,15 @@ api.interceptors.response.use(
   }
 );
 
+// ── USUARIOS ──────────────────────────────────────────────
+export const usuariosAPI = {
+  getAll: () => api.get('/usuarios'),
+  update: (id, data) => api.put(`/usuarios/${id}`, data),
+};
+
 // ── CLIENTES ──────────────────────────────────────────────
 export const clientesAPI = {
-  getAll: () => api.get('/clientes'),
+  getAll: (usuarioId) => api.get('/clientes', { params: { usuario_id: usuarioId } }),
   getById: (id) => api.get(`/clientes/${id}`),
   create: (data) => api.post('/clientes', data),
   update: (id, data) => api.put(`/clientes/${id}`, data),
