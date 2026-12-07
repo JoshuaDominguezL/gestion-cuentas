@@ -30,7 +30,7 @@ router.get('/', async (req, res) => {
         FROM abonos
         GROUP BY cliente_id
       ) a ON c.id = a.cliente_id
-      ORDER BY total_pendiente DESC, c.nombre ASC
+      ORDER BY c.nombre ASC
     `);
     res.json({ ok: true, data: rows });
   } catch (err) {
